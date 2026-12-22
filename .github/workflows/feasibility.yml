@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - feasibility/**
+      - src/mdplex/engines/**
+      - src/mdplex/templates/openmm_run.py
+      - src/mdplex/plan.py
       - .github/workflows/feasibility.yml
   workflow_dispatch:
 
@@ -29,6 +32,8 @@ jobs:
           environment-file: feasibility/environment.yml
           cache-environment: true
       - run: python feasibility/run.py out
+      - run: pip install --no-deps .
+      - run: python feasibility/smoke.py out/prepared smoke
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -37,4 +42,7 @@ jobs:
             out/result.json
             out/gromacs/grompp.log
             out/gromacs/energy.mdp
+            smoke/result.json
+            smoke/**/*.log
+            smoke/**/*.csv
           retention-days: 7

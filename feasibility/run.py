@@ -199,6 +199,42 @@ def strict_grompp(interchange: Interchange, folder: Path) -> dict:
     }
 
 
+def export_prepared(interchange: Interchange, folder: Path) -> None:
+    """Write the prepared files that the mdplex dry-run scripts expect."""
+    folder.mkdir(exist_ok=True)
+    protein, ligand = (interchange.topology.molecule(i) for i in range(2))
+    offset = protein.n_atoms
+    backbone = [i for i, atom in enumerate(protein.atoms) if atom.name in ("N", "CA", "C", "O")]
+    protein_heavy = [i for i, atom in enumerate(protein.atoms) if atom.atomic_number > 1]
+    ligand_heavy = [i for i, atom in enumerate(ligand.atoms) if atom.atomic_number > 1]
+
+    system = interchange.to_openmm_system()
+    (folder / "system.xml").write_text(openmm.XmlSerializer.serialize(system))
+    with (folder / "system.cif").open("w") as handle:
+        openmm.app.PDBxFile.writeFile(
+            interchange.topology.to_openmm(ensure_unique_atom_names=False),
+            interchange.positions.to_openmm(),
+            handle,
+        )
+    heavy = protein_heavy + [offset + i for i in ligand_heavy]
+    (folder / "restraints.json").write_text(
+        json.dumps({"backbone": backbone, "heavy-atoms": heavy})
+    )
+
+    def block(macro, atoms):
+        rows = [f"{i + 1} 1 POSRES_FC POSRES_FC POSRES_FC" for i in atoms]
+        return "\n".join([f"#ifdef {macro}", "[ position_restraints ]", *rows, "#endif", ""])
+
+    interchange.to_gromacs(prefix=str(folder / "system"))
+    top = folder / "system.top"
+    marker = "[ moleculetype ]"
+    # The protein is the first molecule type and the ligand is the second.
+    head, first, second, *rest = top.read_text().split(marker)
+    first += block("POSRES_BACKBONE", backbone) + block("POSRES_HEAVY_ATOMS", protein_heavy)
+    second += block("POSRES_HEAVY_ATOMS", ligand_heavy)
+    top.write_text(marker.join([head, first, second, *rest]))
+
+
 def main() -> int:
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
@@ -230,6 +266,9 @@ def main() -> int:
         minimize(interchange)
     with step("compare energies"):
         energies = compare_energies(interchange)
+
+    with step("export prepared files"):
+        export_prepared(interchange, out / "prepared")
 
     charges = interchange["Electrostatics"].charges.values()
     net_charge = float(sum(charge.m_as("elementary_charge") for charge in charges))

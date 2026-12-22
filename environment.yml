@@ -1,15 +1,23 @@
-name: feasibility
+name: mdplex
 channels:
   - conda-forge
 dependencies:
   - python=3.12
+  - pip
+  - pydantic>=2.9,<3
+  - pyyaml
+  - numpy
+  - scipy
+  - rdkit
+  - pdbfixer
+  - openmm
+  - packmol
   - openff-toolkit
   - openff-interchange
   - openff-nagl
   - openff-nagl-models
   - openff-packmol
-  - packmol
   - openff-amber-ff-ports
-  - openmm
-  - pdbfixer
+  - pyedr
+  # CPU build; use nompi_cuda* on a machine with an NVIDIA GPU.
   - gromacs=*=nompi_h*

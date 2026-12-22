@@ -1,7 +1,7 @@
 """GROMACS adapter: one .mdp file per stage and a shell script that runs them.
 
-The script expects two files from system preparation: `prepared/system.gro` and
-`prepared/system.top`. The topology must provide position restraints behind
+The script reads `system.gro` and `system.top` from the shared system folder
+that `mdplex prepare` writes. The topology provides position restraints behind
 `#ifdef POSRES_BACKBONE` and `#ifdef POSRES_HEAVY_ATOMS`, with POSRES_FC as the
 force constant.
 """
@@ -72,9 +72,9 @@ def _mdp(run: RunPlan, stage: StagePlan) -> str:
         "rvdw": f"{run.cutoff_nm:g}",
         "DispCorr": "EnerPres",
         "constraints": run.constraints,
+        "constraint-algorithm": "lincs",
+        "lincs-iter": 2,
     }
-    if run.constraints != "none":
-        options |= {"constraint-algorithm": "lincs", "lincs-iter": 2}
     lines = [f"{key:<21}= {value}" for key, value in options.items()]
     return "\n".join([f"; {run.run_id}, stage {stage.name}", *lines, ""])
 
@@ -87,17 +87,18 @@ def _script(run: RunPlan) -> str:
         "set -euo pipefail",
         'cd "$(dirname "$0")"',
         "",
-        "for file in prepared/system.gro prepared/system.top; do",
-        '  [ -f "$file" ] || { echo "missing $file: prepare the system first" >&2; exit 1; }',
+        f"system=../systems/{run.system_id}",
+        'for file in "$system/system.gro" "$system/system.top"; do',
+        '  [ -f "$file" ] || { echo "missing $file: run mdplex prepare first" >&2; exit 1; }',
         "done",
     ]
     previous: StagePlan | None = None
     for stage in run.stages:
         folder = f"stages/{stage.name}"
-        start = f"stages/{previous.name}/stage.gro" if previous else "prepared/system.gro"
+        start = f"stages/{previous.name}/stage.gro" if previous else '"$system/system.gro"'
         grompp = [
-            f"gmx grompp -f {folder}/stage.mdp -p prepared/system.top",
-            f"-c {start} -r prepared/system.gro",
+            f'gmx grompp -f {folder}/stage.mdp -p "$system/system.top"',
+            f'-c {start} -r "$system/system.gro"',
         ]
         if previous and stage.kind != "minimize" and not stage.generate_velocities:
             grompp.append(f"-t stages/{previous.name}/stage.cpt")

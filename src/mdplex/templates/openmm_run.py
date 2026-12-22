@@ -97,17 +97,19 @@ def run_stage(stage, protocol, xml, structure, restraints, state):
         ]
         simulation.step(stage["steps"])
 
-    state = simulation.context.getState(positions=True, velocities=True, energy=True)
+    state = simulation.context.getState(
+        positions=True, velocities=True, energy=True, parameters=True
+    )
     (folder / "stage.xml").write_text(openmm.XmlSerializer.serialize(state))
     return state
 
 
 def main():
     protocol = json.loads((ROOT / "protocol.json").read_text())
-    prepared = ROOT / "prepared"
+    prepared = ROOT / protocol["system"]
     for name in ("system.xml", "system.cif", "restraints.json"):
         if not (prepared / name).is_file():
-            sys.exit(f"missing prepared/{name}: prepare the system first")
+            sys.exit(f"missing {prepared / name}: run mdplex prepare first")
     xml = (prepared / "system.xml").read_text()
     structure = app.PDBxFile(str(prepared / "system.cif"))
     restraints = json.loads((prepared / "restraints.json").read_text())

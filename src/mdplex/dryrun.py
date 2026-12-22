@@ -42,6 +42,7 @@ def _run_record(run: RunPlan) -> str:
     record = {
         "mdplex_version": __version__,
         "run_id": run.run_id,
+        "system_id": run.system_id,
         "replica": run.replica,
         "engine": run.experiment.engine.name,
         "overrides": run.overrides,

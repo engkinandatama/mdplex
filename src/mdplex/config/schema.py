@@ -86,7 +86,7 @@ class Engine(Model):
 
 class ProtocolDefaults(Model):
     timestep_fs: float = Field(default=2.0, gt=0, le=4)
-    constraints: Literal["none", "h-bonds"] = "h-bonds"
+    constraints: Literal["h-bonds"] = "h-bonds"
     hydrogen_mass_da: float | None = Field(default=None, ge=1.008, le=4)
     cutoff_nm: Annotated[float, Field(ge=0.8, le=2)] | Literal["auto"] = "auto"
     temperature_K: Positive = 300.0
@@ -95,8 +95,6 @@ class ProtocolDefaults(Model):
 
     @model_validator(mode="after")
     def _stable_timestep(self) -> ProtocolDefaults:
-        if self.constraints == "none" and self.timestep_fs > 1:
-            raise ValueError("timestep_fs above 1 requires constraints: h-bonds")
         if self.timestep_fs > 2 and (self.hydrogen_mass_da or 0) < 3:
             raise ValueError(
                 "timestep_fs above 2 requires hydrogen mass repartitioning "

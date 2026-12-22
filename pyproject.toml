@@ -54,3 +54,8 @@ files = ["src"]
 # Runs in the engine environment, where OpenMM is installed.
 exclude = ["src/mdplex/templates/"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# Installed only in the conda environment.
+module = ["numpy.*", "scipy.*", "openmm.*", "openff.*", "pdbfixer.*", "rdkit.*"]
+ignore_missing_imports = true

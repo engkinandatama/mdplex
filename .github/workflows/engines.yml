@@ -1,0 +1,53 @@
+name: engines
+
+on:
+  push:
+    branches: [main, "check/**"]
+    paths:
+      - src/**
+      - integration/**
+      - environment.yml
+      - .github/workflows/engines.yml
+  pull_request:
+    paths:
+      - src/**
+      - integration/**
+      - environment.yml
+      - .github/workflows/engines.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engines-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [default, hmr]
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-file: environment.yml
+          cache-environment: true
+      - run: pip install --no-deps .
+      - run: python integration/check.py ${{ matrix.variant }} out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engines-${{ matrix.variant }}
+          path: |
+            out/runs/check/systems/*/system.json
+            out/runs/check/*/output.log
+            out/runs/check/*/stages/*/stage.mdp
+          retention-days: 7

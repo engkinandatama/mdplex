@@ -96,7 +96,7 @@ def test_gromacs_script_chains_the_stages(by_engine, tmp_path):
     subprocess.run(["bash", "-n", path], check=True)
     result = subprocess.run(["bash", path], capture_output=True, text=True)
     assert result.returncode == 1
-    assert "prepare the system first" in result.stderr
+    assert "run mdplex prepare first" in result.stderr
 
 
 def test_both_engines_get_the_same_protocol(by_engine):

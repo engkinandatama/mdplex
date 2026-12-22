@@ -39,13 +39,14 @@ class RunPlan:
     """One replica of one sweep variant."""
 
     run_id: str
+    system_id: str
     replica: int
     overrides: dict[str, Any]
     experiment: Experiment
     stages: tuple[StagePlan, ...]
     timestep_fs: float
     friction_per_ps: float
-    constraints: Literal["none", "h-bonds"]
+    constraints: Literal["h-bonds"]
     cutoff_nm: float
     switch_nm: float
 
@@ -96,6 +97,7 @@ def _plan_run(variant: Variant, replica: int) -> RunPlan:
 
     return RunPlan(
         run_id=run_id,
+        system_id=system_id(experiment),
         replica=replica,
         overrides=variant.overrides,
         experiment=experiment,
@@ -108,6 +110,22 @@ def _plan_run(variant: Variant, replica: int) -> RunPlan:
     )
 
 
+def system_id(experiment: Experiment) -> str:
+    """Name the prepared system. Runs that share it differ only in how they simulate."""
+    defaults = experiment.protocol.defaults
+    data = {
+        "system": experiment.system.model_dump(mode="json"),
+        "forcefield": experiment.forcefield.model_dump(mode="json"),
+        "hydrogen_mass_da": defaults.hydrogen_mass_da,
+        "cutoff_nm": defaults.cutoff_nm,
+    }
+    return f"system_{_digest(data)}"
+
+
+def _digest(data: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:8]
+
+
 def _run_id(variant: Variant, replica: int) -> str:
     """Readable name, short hash of the physics, and replica number."""
     parts: list[str] = [variant.experiment.engine.name]
@@ -116,8 +134,7 @@ def _run_id(variant: Variant, replica: int) -> str:
             text = f"{key.split('.')[-1]}-{value}"
             parts.append(re.sub(r"[^A-Za-z0-9.-]+", "-", text).strip("-.")[:40])
     data = variant.experiment.model_dump(mode="json", exclude=NOT_IN_RUN_ID)
-    digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:8]
-    return "_".join([*parts, digest, f"r{replica}"])
+    return "_".join([*parts, _digest(data), f"r{replica}"])
 
 
 def _seed(base: int, run_id: str, stage: str) -> int:

@@ -11,12 +11,15 @@ from pathlib import Path
 from mdplex import __version__
 from mdplex.config import ConfigError, LoadedConfig, dump_yaml, load_config
 from mdplex.dryrun import write_dry_run
+from mdplex.prepare import PrepareError, prepare_systems
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "init":
         return _init(args.path)
+    if args.command == "prepare":
+        return _prepare(args.config, args.output)
     if args.command == "run":
         return _run(args.config, args.dry_run, args.skip_files, args.output)
     return _validate(args.config, args.skip_files, args.show_resolved)
@@ -38,6 +41,10 @@ def _parser() -> argparse.ArgumentParser:
     validate.add_argument(
         "--show-resolved", action="store_true", help="print the config with all defaults filled in"
     )
+
+    prepare = commands.add_parser("prepare", help="build the simulation-ready systems")
+    prepare.add_argument("config", type=Path)
+    prepare.add_argument("--output", type=Path, default=Path("runs"), help="default: runs")
 
     run = commands.add_parser("run", help="write the inputs of every run (needs --dry-run for now)")
     run.add_argument("config", type=Path)
@@ -89,6 +96,32 @@ def _validate(path: Path, skip_files: bool, show_resolved: bool) -> int:
         f"{path} is valid: {len(config.variants)} variant(s) x "
         f"{config.experiment.replicas} replica(s) = {config.run_count} run(s)"
     )
+    return 0
+
+
+def _prepare(path: Path, output: Path) -> int:
+    config = _load(path, skip_files=False)
+    if config is None:
+        return 1
+    try:
+        systems = prepare_systems(config, path.parent, output)
+    except (PrepareError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    for system in systems:
+        summary = system.summary
+        print(f"{'Already prepared' if system.reused else 'Prepared'}: {system.folder}")
+        print(
+            f"  {summary['atoms']} atoms, {summary['waters']} waters, "
+            f"{summary['cations']} cations, {summary['anions']} anions, "
+            f"net charge {summary['net_charge']}"
+        )
+        for change in summary["changes"]:
+            print(f"  changed: {change}")
+        for residue, state in summary["protonation"].items():
+            print(f"  protonation: {residue} is {state}")
+        for warning in summary["warnings"]:
+            print(f"warning: {warning}", file=sys.stderr)
     return 0
 
 

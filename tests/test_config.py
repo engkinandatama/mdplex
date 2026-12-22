@@ -51,7 +51,7 @@ def test_conditions_carry_over_between_stages(write, raw):
         ({"timestep_fs": 4}, "hydrogen mass repartitioning"),
         ({"timestep_fs": 4, "hydrogen_mass_da": 1.5}, "hydrogen mass repartitioning"),
         ({"timestep_fs": 5, "hydrogen_mass_da": 3}, "less than or equal to 4"),
-        ({"timestep_fs": 2, "constraints": "none"}, "requires constraints"),
+        ({"constraints": "none"}, "Input should be 'h-bonds'"),
         ({"timestep_fs": 0}, "greater than 0"),
         ({"temperature_K": float("nan")}, "finite number"),
     ],

@@ -1,8 +1,8 @@
 """OpenMM adapter: a fixed runner script plus a JSON file with the protocol.
 
-The script expects three files from system preparation: `prepared/system.xml`,
-`prepared/system.cif`, and `prepared/restraints.json`, which maps each restraint
-selection to atom indices.
+The script reads `system.xml`, `system.cif`, and `restraints.json` from the
+shared system folder that `mdplex prepare` writes. The last one maps each
+restraint selection to atom indices.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from mdplex.plan import RunPlan
 def render(run: RunPlan) -> dict[str, str]:
     protocol = {
         "run_id": run.run_id,
+        "system": f"../systems/{run.system_id}",
         "platform": run.experiment.engine.platform,
         "timestep_fs": run.timestep_fs,
         "friction_per_ps": run.friction_per_ps,

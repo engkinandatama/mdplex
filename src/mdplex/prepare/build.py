@@ -28,7 +28,7 @@ from mdplex.config.schema import Experiment, Ligand
 from mdplex.plan import SWITCH_WIDTH_NM
 from mdplex.prepare import PrepareError
 from mdplex.prepare.solvent import box_vectors, box_volume, composition
-from mdplex.prepare.topology import add_position_restraints, sort_pairs
+from mdplex.prepare.topology import add_position_restraints, sort_interactions
 
 LIGAND_FILES = {"openff-2.3.0": "openff-2.3.0.offxml"}
 PROTEIN_FILES = {"amber/ff14SB": "ff14sb_off_impropers_0.0.4.offxml"}
@@ -405,4 +405,6 @@ def _export(
         {"POSRES_" + name.upper().replace("-", "_"): atoms for name, atoms in selection.items()}
         for selection in (selections[index] for index in sorted(groups))
     ]
-    top.write_text(add_position_restraints(sort_pairs(top.read_text()), macros), encoding="utf-8")
+    top.write_text(
+        add_position_restraints(sort_interactions(top.read_text()), macros), encoding="utf-8"
+    )

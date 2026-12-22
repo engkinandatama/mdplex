@@ -239,7 +239,8 @@ report: html
 ### 8.2 System preparation
 
 - FR-6: Fix missing atoms and add hydrogens (PDBFixer), with protonation at
-  the configured pH (PROPKA or equivalent).
+  the configured pH. The first version uses standard pKa values and warns about
+  it; PROPKA follows. Chains with internal gaps are refused, not modelled.
 - FR-7: Parametrize once with OpenFF (GAFF2 later), then export the full
   system to each engine from the same parametrized object (OpenFF
   Interchange), so both engines see identical parameters.
@@ -295,11 +296,16 @@ mdplex rerun       reproduce a run from its provenance           (v1.0)
 
 ### 8.7 Output layout
 
+Every engine and replica that simulates the same system shares one prepared
+folder, so all of them see identical parameters.
+
 ```
+runs/<project>/systems/<system_id>/
+  system.json       summary, changes, warnings, versions, file hashes
+  system.*          topology, coordinates, and parameters for both engines
 runs/<project>/<run_id>/
   config.resolved.yaml
   provenance.json
-  prepared/         topology, coordinates, parameter files per engine
   stages/           one folder per protocol stage, with logs and checkpoints
   trajectory/       production trajectory and processed (imaged, fitted) copy
   analysis/         tables and figures
@@ -364,7 +370,7 @@ need HPC or cloud GPU and gate v1.0:
    (RMSD behaviour, key contacts) as a case study for the docs and paper.
    Proposed system: T4 lysozyme L99A with benzene.
 
-Feasibility result (2026-12-22, `feasibility/run.py`): the solvated 30,702-atom
+Feasibility result (2026-12-22, commit 7c8cbe3): the solvated 30,702-atom
 T4L/benzene system, parametrized once, gave GROMACS 2026.3 and OpenMM 8.6.1
 energies within 2e-6 relative for every term (limit 1e-4). Protein charges and
 Lennard-Jones parameters matched OpenMM's own ff14SB. Peak memory was 1.9 GB.
@@ -375,6 +381,16 @@ Dynamics and the benzene parameters were not checked. Consequences for the code:
 - Interchange guesses the constraints it writes to `.mdp`, so mdplex writes its
   own `.mdp` files from the config.
 - ff14SB must be loaded after Sage, because later files take precedence.
+
+`integration/check.py` repeats these checks on every change, using the files
+that `mdplex prepare` and `run --dry-run` write. What it has shown so far:
+
+- GROMACS at its default PME tolerance (1e-5) and a 0.12 nm grid was off by
+  about 20 kJ/mol for 30,000 atoms, so mdplex sets 1e-4, as in OpenMM.
+- Mixed-precision GROMACS adds a rounding error of about 25 kJ/mol to the
+  total. In double precision with a fine grid the engines agreed to 2 kJ/mol.
+- Preparing twice on one machine gives identical files. Other CPU models may
+  change coordinates in the last digits.
 
 ## 12. Success metrics
 

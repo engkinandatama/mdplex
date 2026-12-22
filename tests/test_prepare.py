@@ -6,7 +6,7 @@ from mdplex.config import load_config
 from mdplex.plan import plan_runs
 from mdplex.prepare import PrepareError, prepare_systems
 from mdplex.prepare.solvent import box_vectors, box_volume, composition
-from mdplex.prepare.topology import add_position_restraints, sort_pairs
+from mdplex.prepare.topology import add_position_restraints, sort_interactions
 
 NACL = 58.44
 
@@ -63,10 +63,13 @@ def test_restraints_go_into_their_own_molecule_type():
     assert ligand.index("\n3 1 POSRES_FC") < ligand.index("[ system ]")
 
 
-def test_pairs_are_sorted_within_their_own_section():
-    top = "[ pairs ]\n;ai aj\n 10 12 1\n 2 5 1\n\n[ bonds ]\n9 1\n1 2\n\n[ pairs ]\n;ai aj\n\nend"
+def test_interactions_are_sorted_within_their_own_section():
+    top = "[ pairs ]\n;ai aj\n 10 12 1\n 2 5 1\n\n[ bonds ]\n9 1\n1 2\n\n[ dihedrals ]\n;i\n9 8 7 6 4 180.0\n1 2 3 4 4 180.0\n\nend"
     expected = top.replace(" 10 12 1\n 2 5 1", " 2 5 1\n 10 12 1")
-    assert sort_pairs(top) == expected
+    expected = expected.replace(
+        "9 8 7 6 4 180.0\n1 2 3 4 4 180.0", "1 2 3 4 4 180.0\n9 8 7 6 4 180.0"
+    )
+    assert sort_interactions(top) == expected
 
 
 def test_unexpected_molecule_types_are_rejected():

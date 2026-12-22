@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 _MARKER = "[ moleculetype ]"
+_UNORDERED_SECTIONS = ("[ pairs ]", "[ dihedrals ]")
 
 
 def add_position_restraints(top: str, blocks: Sequence[Mapping[str, Sequence[int]]]) -> str:
@@ -28,20 +29,22 @@ def add_position_restraints(top: str, blocks: Sequence[Mapping[str, Sequence[int
     return _MARKER.join(parts)
 
 
-def sort_pairs(top: str) -> str:
-    """Sort the rows of every [ pairs ] section; Interchange writes them in random order."""
+def sort_interactions(top: str) -> str:
+    """Sort the rows that Interchange writes in random order, so equal systems match."""
     lines = top.split("\n")
-    start = 0
-    while "[ pairs ]" in lines[start:]:
-        start = lines.index("[ pairs ]", start) + 1
+    for header in [i for i, line in enumerate(lines) if line in _UNORDERED_SECTIONS]:
+        start = header + 1
         while lines[start].startswith(";"):
             start += 1
         end = start
         while end < len(lines) and lines[end].strip():
             end += 1
-        lines[start:end] = sorted(lines[start:end], key=lambda row: [int(x) for x in row.split()])
-        start = end
+        lines[start:end] = sorted(lines[start:end], key=_row_key)
     return "\n".join(lines)
+
+
+def _row_key(row: str) -> tuple[list[int], str]:
+    return [int(field) for field in row.split() if field.isdigit()], row
 
 
 def _section(macro: str, atoms: Sequence[int]) -> str:

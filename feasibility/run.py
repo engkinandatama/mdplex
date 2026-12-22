@@ -85,7 +85,14 @@ def load_benzene(source: Path) -> Molecule:
     template = Chem.MolFromSmiles("c1ccccc1")
     benzene = Chem.AddHs(AllChem.AssignBondOrdersFromTemplate(template, crystal), addCoords=True)
     assert benzene.GetNumAtoms() == 12
-    return Molecule.from_rdkit(benzene)
+    molecule = Molecule.from_rdkit(benzene)
+    # RDKit gives the added hydrogens no residue data, and the GROMACS export
+    # rejects a molecule where only some atoms have it.
+    for atom in molecule.atoms:
+        atom.metadata.update(residue_name="BNZ", residue_number="1", chain_id="B")
+    molecule.generate_unique_atom_names()
+    molecule.name = "BNZ"
+    return molecule
 
 
 def minimize(interchange: Interchange) -> None:
@@ -93,7 +100,7 @@ def minimize(interchange: Interchange) -> None:
     integrator = openmm.VerletIntegrator(0.001)
     context = openmm.Context(system, integrator, openmm.Platform.getPlatformByName("CPU"))
     context.setPositions(interchange.positions.to_openmm())
-    openmm.LocalEnergyMinimizer.minimize(context, maxIterations=500)
+    openmm.LocalEnergyMinimizer.minimize(context, maxIterations=200)
     positions = context.getState(getPositions=True).getPositions(asNumpy=True)
     interchange.positions = Quantity(positions.value_in_unit(unit.nanometer), "nanometer")
 
@@ -217,12 +224,12 @@ def main() -> int:
         interchange = Interchange.from_smirnoff(ForceField(*FORCE_FIELD), topology)
     with step("check protein parameters"):
         parameters = check_protein_parameters(interchange, prepared)
+    with step("grompp without -maxwarn"):
+        grompp = strict_grompp(interchange, out / "gromacs")
     with step("minimize"):
         minimize(interchange)
     with step("compare energies"):
         energies = compare_energies(interchange)
-    with step("grompp without -maxwarn"):
-        grompp = strict_grompp(interchange, out / "gromacs")
 
     charges = interchange["Electrostatics"].charges.values()
     net_charge = float(sum(charge.m_as("elementary_charge") for charge in charges))

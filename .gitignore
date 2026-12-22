@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Editor
+.idea/
+.vscode/
+
+# mdplex outputs, always rebuilt from a config
+/runs/
+
+# Knowledge graph output
+graphify-out/

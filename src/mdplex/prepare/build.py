@@ -6,6 +6,7 @@ Import this module only when preparing: it needs the conda environment.
 from __future__ import annotations
 
 import json
+import math
 import random
 from collections import Counter
 from importlib.metadata import version
@@ -27,7 +28,7 @@ from mdplex.config.schema import Experiment, Ligand
 from mdplex.plan import SWITCH_WIDTH_NM
 from mdplex.prepare import PrepareError
 from mdplex.prepare.solvent import box_vectors, box_volume, composition
-from mdplex.prepare.topology import add_position_restraints
+from mdplex.prepare.topology import add_position_restraints, sort_pairs
 
 LIGAND_FILES = {"openff-2.3.0": "openff-2.3.0.offxml"}
 PROTEIN_FILES = {"amber/ff14SB": "ff14sb_off_impropers_0.0.4.offxml"}
@@ -38,6 +39,7 @@ BACKBONE = {"N", "CA", "C", "O"}
 MAX_PEPTIDE_BOND_NM = 0.2
 CLASH_NM = 0.1
 CONTACT_NM = 0.6
+BOX_STEP_NM = 0.05
 
 
 def build_system(experiment: Experiment, config_dir: Path, out: Path) -> dict[str, Any]:
@@ -270,7 +272,9 @@ def _solvate(experiment: Experiment, solute: Any) -> tuple[Any, dict[str, int]]:
 
     xyz = solute.get_positions().m_as("nanometer")
     length = float(pdist(xyz[ConvexHull(xyz).vertices]).max())
-    vectors = box_vectors(system.box.shape, length + 2 * system.box.padding_nm)
+    # Rounded up, so tiny coordinate differences between CPUs do not change the water count.
+    distance = math.ceil((length + 2 * system.box.padding_nm) / BOX_STEP_NM) * BOX_STEP_NM
+    vectors = box_vectors(system.box.shape, distance)
 
     def mass(molecule: Any) -> float:
         return float(sum(atom.mass.m_as("dalton") for atom in molecule.atoms))
@@ -401,4 +405,4 @@ def _export(
         {"POSRES_" + name.upper().replace("-", "_"): atoms for name, atoms in selection.items()}
         for selection in (selections[index] for index in sorted(groups))
     ]
-    top.write_text(add_position_restraints(top.read_text(), macros), encoding="utf-8")
+    top.write_text(add_position_restraints(sort_pairs(top.read_text()), macros), encoding="utf-8")

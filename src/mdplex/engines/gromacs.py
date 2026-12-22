@@ -65,6 +65,10 @@ def _mdp(run: RunPlan, stage: StagePlan) -> str:
     options |= {
         "cutoff-scheme": "Verlet",
         "coulombtype": "PME",
+        # The tolerance the OpenMM system uses. The GROMACS default of 1e-5 needs a
+        # finer grid than this spacing: it was off by 20 kJ/mol for 30,000 atoms.
+        "ewald-rtol": "1e-4",
+        "fourierspacing": 0.12,
         "rcoulomb": f"{run.cutoff_nm:g}",
         "vdwtype": "Cut-off",
         "vdw-modifier": "Potential-switch",

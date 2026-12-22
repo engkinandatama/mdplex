@@ -28,6 +28,22 @@ def add_position_restraints(top: str, blocks: Sequence[Mapping[str, Sequence[int
     return _MARKER.join(parts)
 
 
+def sort_pairs(top: str) -> str:
+    """Sort the rows of every [ pairs ] section; Interchange writes them in random order."""
+    lines = top.split("\n")
+    start = 0
+    while "[ pairs ]" in lines[start:]:
+        start = lines.index("[ pairs ]", start) + 1
+        while lines[start].startswith(";"):
+            start += 1
+        end = start
+        while end < len(lines) and lines[end].strip():
+            end += 1
+        lines[start:end] = sorted(lines[start:end], key=lambda row: [int(x) for x in row.split()])
+        start = end
+    return "\n".join(lines)
+
+
 def _section(macro: str, atoms: Sequence[int]) -> str:
     rows = "\n".join(f"{index + 1} 1 POSRES_FC POSRES_FC POSRES_FC" for index in atoms)
     return f"\n#ifdef {macro}\n[ position_restraints ]\n{rows}\n#endif\n\n"

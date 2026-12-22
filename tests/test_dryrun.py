@@ -79,6 +79,7 @@ def test_gromacs_inputs(by_engine):
     for stage in (nvt, npt, production):
         assert (stage["integrator"], stage["dt"], stage["tau-t"]) == ("sd", "0.002", "1")
         assert (stage["rvdw-switch"], stage["rvdw"], stage["rcoulomb"]) == ("0.8", "0.9", "0.9")
+        assert (stage["ewald-rtol"], stage["fourierspacing"]) == ("1e-4", "0.12")
         assert stage["constraints"] == "h-bonds"
 
 

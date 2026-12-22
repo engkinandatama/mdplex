@@ -6,7 +6,7 @@ from mdplex.config import load_config
 from mdplex.plan import plan_runs
 from mdplex.prepare import PrepareError, prepare_systems
 from mdplex.prepare.solvent import box_vectors, box_volume, composition
-from mdplex.prepare.topology import add_position_restraints
+from mdplex.prepare.topology import add_position_restraints, sort_pairs
 
 NACL = 58.44
 
@@ -61,6 +61,12 @@ def test_restraints_go_into_their_own_molecule_type():
     assert "#ifdef POSRES_BACKBONE" in protein and "\n5 1 POSRES_FC" in protein
     assert "POSRES_BACKBONE" not in ligand
     assert ligand.index("\n3 1 POSRES_FC") < ligand.index("[ system ]")
+
+
+def test_pairs_are_sorted_within_their_own_section():
+    top = "[ pairs ]\n;ai aj\n 10 12 1\n 2 5 1\n\n[ bonds ]\n9 1\n1 2\n\n[ pairs ]\n;ai aj\n\nend"
+    expected = top.replace(" 10 12 1\n 2 5 1", " 2 5 1\n 10 12 1")
+    assert sort_pairs(top) == expected
 
 
 def test_unexpected_molecule_types_are_rejected():

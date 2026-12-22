@@ -1,0 +1,53 @@
+# mdplex experiment: protein-ligand complex
+# Paths are relative to this file. Units are part of each field name.
+schema_version: 1
+project: example-complex
+
+system:
+  receptor: inputs/receptor.pdb
+  ligands:
+    # The SDF must hold the pose, bond orders, and all hydrogens.
+    - {file: inputs/ligand.sdf, name: LIG}
+  ph: 7.4
+  box: {shape: dodecahedron, padding_nm: 1.0}
+  solvent:
+    ions: {salt: NaCl, conc_M: 0.15, neutralize: true}
+
+forcefield:
+  protein: amber/ff14SB
+  ligand: openff-2.3.0
+  water: tip3p
+
+engine:
+  name: openmm            # openmm or gromacs
+  platform: auto          # auto, CUDA, OpenCL, CPU
+
+protocol:
+  defaults:
+    timestep_fs: 2        # above 2 requires hydrogen_mass_da: 3 or more
+    constraints: h-bonds
+    cutoff_nm: auto       # taken from the force field
+    temperature_K: 300
+    pressure_bar: 1.0
+  # A stage without its own temperature or pressure keeps the previous one.
+  stages:
+    - {stage: minimize, max_steps: 50000}
+    - {stage: nvt, time_ns: 0.1, restraints: heavy-atoms}
+    - {stage: npt, time_ns: 1.0, restraints: backbone}
+    - {stage: production, time_ns: 100, save_every_ps: 10}
+
+replicas: 3
+seed: 42
+
+# Every combination of these values becomes its own set of replicas.
+sweep:
+  engine.name: [openmm, gromacs]
+
+analysis:
+  - rmsd: {selection: protein-backbone}
+  - rmsd: {selection: ligand, fit: protein-backbone}
+  - rmsf
+  - contacts: {cutoff_nm: 0.4}
+  - hbonds
+
+report: html

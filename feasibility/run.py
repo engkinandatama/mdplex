@@ -209,7 +209,10 @@ def main() -> int:
         solute.box_vectors = None
     with step("solvate"):
         topology = solvate_topology(
-            solute, nacl_conc=Quantity(0.15, "mole / liter"), padding=Quantity(1.0, "nanometer")
+            solute,
+            nacl_conc=Quantity(0.15, "mole / liter"),
+            padding=Quantity(1.0, "nanometer"),
+            seed=42,
         )
     with step("parametrize"):
         interchange = Interchange.from_smirnoff(ForceField(*FORCE_FIELD), topology)

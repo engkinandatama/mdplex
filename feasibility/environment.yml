@@ -8,6 +8,7 @@ dependencies:
   - openff-nagl
   - openff-nagl-models
   - openff-packmol
+  - packmol
   - openff-amber-ff-ports
   - openmm
   - pdbfixer

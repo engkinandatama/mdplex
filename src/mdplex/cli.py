@@ -1,0 +1,74 @@
+"""Command-line interface."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Sequence
+from importlib.resources import files
+from pathlib import Path
+
+from mdplex import __version__
+from mdplex.config import ConfigError, dump_yaml, load_config
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.command == "init":
+        return _init(args.path)
+    return _validate(args.config, args.skip_files, args.show_resolved)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="mdplex", description="Config-driven molecular dynamics.")
+    parser.add_argument("--version", action="version", version=f"mdplex {__version__}")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    init = commands.add_parser("init", help="create a template config")
+    init.add_argument("path", type=Path, nargs="?", default=Path("experiment.yaml"))
+
+    validate = commands.add_parser("validate", help="check a config without running anything")
+    validate.add_argument("config", type=Path)
+    validate.add_argument(
+        "--skip-files", action="store_true", help="do not check that input files exist"
+    )
+    validate.add_argument(
+        "--show-resolved", action="store_true", help="print the config with all defaults filled in"
+    )
+    return parser
+
+
+def _init(path: Path) -> int:
+    template = files("mdplex").joinpath("templates/protein-ligand.yaml").read_text("utf-8")
+    try:
+        with path.open("x", encoding="utf-8") as handle:
+            handle.write(template)
+    except FileExistsError:
+        print(f"error: {path} already exists", file=sys.stderr)
+        return 1
+    except OSError as error:
+        print(f"error: cannot write {path}: {error}", file=sys.stderr)
+        return 1
+    print(f"Created {path}")
+    return 0
+
+
+def _validate(path: Path, skip_files: bool, show_resolved: bool) -> int:
+    try:
+        config = load_config(path, check_files=not skip_files)
+    except ConfigError as error:
+        for problem in error.problems:
+            print(f"error: {problem}", file=sys.stderr)
+        return 1
+
+    for warning in config.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    if show_resolved:
+        # Only YAML goes to stdout, so the output can be redirected to a file.
+        print(dump_yaml(config.experiment), end="")
+        return 0
+    print(
+        f"{path} is valid: {len(config.variants)} variant(s) x "
+        f"{config.experiment.replicas} replica(s) = {config.run_count} run(s)"
+    )
+    return 0

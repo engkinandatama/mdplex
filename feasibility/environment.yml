@@ -11,4 +11,4 @@ dependencies:
   - openff-amber-ff-ports
   - openmm
   - pdbfixer
-  - gromacs=*=nompi_cpu*
+  - gromacs=*=nompi_h*

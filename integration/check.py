@@ -16,6 +16,7 @@ Usage: check.py {default,hmr} {prepare,energy,runs} FOLDER
 """
 
 import csv
+import difflib
 import json
 import os
 import re
@@ -281,6 +282,10 @@ def check_reproducible(folder: Path, data: dict, prepared: Path) -> None:
         json.loads((path / "system.json").read_text())["files"] for path in (prepared, again)
     )
     different = [name for name in first if first[name] != second[name]]
+    for name in different:
+        old, new = ((path / name).read_text().splitlines() for path in (prepared, again))
+        print(f"{name}: same lines in another order: {sorted(old) == sorted(new)}")
+        print("\n".join(list(difflib.unified_diff(old, new, lineterm="", n=2))[:40]))
     check(not different, f"preparing twice gives identical files {different or ''}")
 
 

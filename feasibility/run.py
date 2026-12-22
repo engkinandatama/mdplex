@@ -212,7 +212,6 @@ def main() -> int:
             solute,
             nacl_conc=Quantity(0.15, "mole / liter"),
             padding=Quantity(1.0, "nanometer"),
-            seed=42,
         )
     with step("parametrize"):
         interchange = Interchange.from_smirnoff(ForceField(*FORCE_FIELD), topology)

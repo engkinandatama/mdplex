@@ -64,10 +64,13 @@ def test_restraints_go_into_their_own_molecule_type():
 
 
 def test_interactions_are_sorted_within_their_own_section():
-    top = "[ pairs ]\n;ai aj\n 10 12 1\n 2 5 1\n\n[ bonds ]\n9 1\n1 2\n\n[ dihedrals ]\n;i\n9 8 7 6 4 180.0\n1 2 3 4 4 180.0\n\nend"
-    expected = top.replace(" 10 12 1\n 2 5 1", " 2 5 1\n 10 12 1")
-    expected = expected.replace(
-        "9 8 7 6 4 180.0\n1 2 3 4 4 180.0", "1 2 3 4 4 180.0\n9 8 7 6 4 180.0"
+    top = "\n".join(
+        ["[ pairs ]", ";ai aj", " 10 12 1", " 2 5 1", "", "[ bonds ]", "9 1", "1 2", ""]
+        + ["[ dihedrals ]", ";i", "9 8 7 6 4 180.0", "1 2 3 4 4 180.0", "", "end"]
+    )
+    expected = "\n".join(
+        ["[ pairs ]", ";ai aj", " 2 5 1", " 10 12 1", "", "[ bonds ]", "9 1", "1 2", ""]
+        + ["[ dihedrals ]", ";i", "1 2 3 4 4 180.0", "9 8 7 6 4 180.0", "", "end"]
     )
     assert sort_interactions(top) == expected
 

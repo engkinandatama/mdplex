@@ -95,6 +95,16 @@ def load_benzene(source: Path) -> Molecule:
     return molecule
 
 
+def name_solvent(topology: Topology) -> None:
+    """Name water and ions; unnamed atoms make the exported CIF file unreadable."""
+    names = {8: ("HOH", ("O", "H1", "H2")), 11: ("NA", ("NA",)), 17: ("CL", ("CL",))}
+    for number, molecule in enumerate(list(topology.molecules)[2:], start=1):
+        residue, atom_names = names[molecule.atom(0).atomic_number]
+        for atom, atom_name in zip(molecule.atoms, atom_names, strict=True):
+            atom.name = atom_name
+            atom.metadata.update(residue_name=residue, residue_number=str(number), chain_id="W")
+
+
 def minimize(interchange: Interchange) -> None:
     system = interchange.to_openmm_system()
     integrator = openmm.VerletIntegrator(0.001)
@@ -256,6 +266,7 @@ def main() -> int:
             nacl_conc=Quantity(0.15, "mole / liter"),
             padding=Quantity(1.0, "nanometer"),
         )
+        name_solvent(topology)
     with step("parametrize"):
         interchange = Interchange.from_smirnoff(ForceField(*FORCE_FIELD), topology)
     with step("check protein parameters"):

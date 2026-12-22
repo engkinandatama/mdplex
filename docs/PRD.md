@@ -370,7 +370,8 @@ energies within 2e-6 relative for every term (limit 1e-4). Protein charges and
 Lennard-Jones parameters matched OpenMM's own ff14SB. Peak memory was 1.9 GB.
 Dynamics and the benzene parameters were not checked. Consequences for the code:
 
-- Every ligand atom needs residue data, or the GROMACS export fails.
+- Every atom needs a name and residue data, including water and ions. Without
+  them the GROMACS export fails for the ligand and the CIF file is unreadable.
 - Interchange guesses the constraints it writes to `.mdp`, so mdplex writes its
   own `.mdp` files from the config.
 - ff14SB must be loaded after Sage, because later files take precedence.

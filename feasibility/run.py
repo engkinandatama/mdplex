@@ -205,6 +205,8 @@ def main() -> int:
         solute = Topology.from_pdb(str(prepared))
         assert solute.n_molecules == 1
         solute.add_molecule(benzene)
+        # Drop the crystal cell; the solvation box is set from the padding.
+        solute.box_vectors = None
     with step("solvate"):
         topology = solvate_topology(
             solute, nacl_conc=Quantity(0.15, "mole / liter"), padding=Quantity(1.0, "nanometer")

@@ -123,6 +123,7 @@ the same order.
 - Feasibility check first, in CI: T4 lysozyme L99A with benzene, ff14SB plus
   Sage, exported to both engines, comparing single-point energies and recording
   peak memory. If it fails, revisit the architecture before building on it.
+  **Passed on 2026-12-22**, see section 11.
 - Repository scaffold, packaging, CI, linting, type checks.
 - Config schema (Pydantic), `init`, and `validate`.
 - Engine-neutral internal model of the protocol, and sweep expansion.
@@ -362,6 +363,17 @@ need HPC or cloud GPU and gate v1.0:
    (RMSD behaviour, key contacts) as a case study for the docs and paper.
    Proposed system: T4 lysozyme L99A with benzene.
 
+Feasibility result (2026-12-22, `feasibility/run.py`): the solvated 30,702-atom
+T4L/benzene system, parametrized once, gave GROMACS 2026.3 and OpenMM 8.6.1
+energies within 2e-6 relative for every term (limit 1e-4). Protein charges and
+Lennard-Jones parameters matched OpenMM's own ff14SB. Peak memory was 1.9 GB.
+Dynamics and the benzene parameters were not checked. Consequences for the code:
+
+- Every ligand atom needs residue data, or the GROMACS export fails.
+- Interchange guesses the constraints it writes to `.mdp`, so mdplex writes its
+  own `.mdp` files from the config.
+- ff14SB must be loaded after Sage, because later files take precedence.
+
 ## 12. Success metrics
 
 - A new user goes from install to a finished protein–ligand run and report
@@ -395,6 +407,6 @@ Proposed defaults, open to change:
 
 Still open:
 
-1. Minimum GROMACS and OpenMM versions (set from the feasibility check).
+1. Minimum GROMACS and OpenMM versions (only 2026.3 and 8.6.1 tested so far).
 2. Which published result to reproduce for the v1.0 case study.
 3. Where the long runs will happen (HPC or cloud GPU).

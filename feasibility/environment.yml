@@ -1,0 +1,15 @@
+name: feasibility
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - openff-toolkit
+  - openff-interchange
+  - openff-nagl
+  - openff-nagl-models
+  - openff-packmol
+  - packmol
+  - openff-amber-ff-ports
+  - openmm
+  - pdbfixer
+  - gromacs=*=nompi_h*

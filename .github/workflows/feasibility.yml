@@ -1,0 +1,40 @@
+name: feasibility
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - feasibility/**
+      - .github/workflows/feasibility.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feasibility
+  cancel-in-progress: true
+
+jobs:
+  engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-file: feasibility/environment.yml
+          cache-environment: true
+      - run: python feasibility/run.py out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feasibility-result
+          path: |
+            out/result.json
+            out/gromacs/grompp.log
+            out/gromacs/energy.mdp
+          retention-days: 7

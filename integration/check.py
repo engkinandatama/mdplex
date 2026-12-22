@@ -12,7 +12,7 @@ System: T4 lysozyme L99A with benzene (PDB 181L). The script runs
 
 The runs last 0.2 ps per stage, far too short to say anything about the physics.
 
-Usage: check.py {default,hmr} {energy,runs} FOLDER
+Usage: check.py {default,hmr} {prepare,energy,runs} FOLDER
 """
 
 import csv
@@ -102,12 +102,14 @@ def config(variant: dict) -> dict:
     }
 
 
-def mdplex(folder: Path, data: dict, *command: str) -> subprocess.CompletedProcess:
+def mdplex(
+    folder: Path, data: dict, *command: str, output: str = "runs"
+) -> subprocess.CompletedProcess:
     path = folder / "experiment.yaml"
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     name, *options = command
     return subprocess.run(
-        ["mdplex", name, str(path), *options, "--output", str(folder / "runs")],
+        ["mdplex", name, str(path), *options, "--output", str(folder / output)],
         capture_output=True,
         text=True,
     )
@@ -270,12 +272,24 @@ def check_runs(project: Path) -> None:
         check(all(low < t < high for t in temperature), f"{engine} temperature is plausible")
 
 
+def check_reproducible(folder: Path, data: dict, prepared: Path) -> None:
+    """Prepare again from scratch and compare every file."""
+    result = mdplex(folder, data, "prepare", output="again")
+    check(result.returncode == 0, "mdplex prepare, second time")
+    again = folder / "again" / "check" / "systems" / prepared.name
+    first, second = (
+        json.loads((path / "system.json").read_text())["files"] for path in (prepared, again)
+    )
+    different = [name for name in first if first[name] != second[name]]
+    check(not different, f"preparing twice gives identical files {different or ''}")
+
+
 def main() -> None:
     name, part, folder = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     folder.mkdir(parents=True)
     variant = VARIANTS[name]
     write_inputs(folder)
-    if name == "default" and part == "energy":
+    if name == "default" and part == "prepare":
         check_refusals(folder)
 
     result = mdplex(folder, config(variant), "prepare")
@@ -287,6 +301,9 @@ def main() -> None:
     project = folder / "runs" / "check"
     (prepared,) = (project / "systems").iterdir()
     xml = (prepared / "system.xml").read_text()
+    if part == "prepare":
+        check_reproducible(folder, config(variant), prepared)
+        return
     if part == "runs":
         check_runs(project)
         return

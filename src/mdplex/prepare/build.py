@@ -6,6 +6,7 @@ Import this module only when preparing: it needs the conda environment.
 from __future__ import annotations
 
 import json
+import random
 from collections import Counter
 from importlib.metadata import version
 from pathlib import Path
@@ -104,7 +105,13 @@ def _prepare_protein(
     if any(line.startswith("ATOM") and line[16:17].strip() for line in text.splitlines()):
         warnings.append("the receptor has alternate locations; only the first one is kept")
 
-    fixer = PDBFixer(filename=str(source))
+    # PDBFixer places new atoms at random and relaxes them. A fixed seed and one
+    # deterministic thread make the same input give the same structure.
+    random.seed(0)
+    cpu = openmm.Platform.getPlatformByName("CPU")
+    cpu.setPropertyDefaultValue("Threads", "1")
+    cpu.setPropertyDefaultValue("DeterministicForces", "true")
+    fixer = PDBFixer(filename=str(source), platform=cpu)
     fixer.findMissingResidues()
     chains = list(fixer.topology.chains())
     for (chain, position), names in fixer.missingResidues.items():

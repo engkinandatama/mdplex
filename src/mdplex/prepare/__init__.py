@@ -71,6 +71,7 @@ def _prepare(experiment: Experiment, config_dir: Path, folder: Path) -> Prepared
             "inputs": inputs,
             **build_system(experiment, config_dir, work),
         }
+        summary["files"] = {path.name: _sha256(path) for path in sorted(work.iterdir())}
         text = json.dumps(summary, indent=2) + "\n"
         (work / record.name).write_text(text, encoding="utf-8")
         work.rename(folder)
@@ -80,6 +81,8 @@ def _prepare(experiment: Experiment, config_dir: Path, folder: Path) -> Prepared
 def _input_hashes(experiment: Experiment, config_dir: Path) -> dict[str, str]:
     system = experiment.system
     paths = [system.receptor, *(ligand.file for ligand in system.ligands)]
-    return {
-        str(path): hashlib.sha256((config_dir / path).read_bytes()).hexdigest() for path in paths
-    }
+    return {str(path): _sha256(config_dir / path) for path in paths}
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()

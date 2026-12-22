@@ -11,7 +11,7 @@ production use. The roadmap is in [docs/PRD.md](docs/PRD.md).
 ## Try it
 
 ```bash
-git clone <repository-url> && cd mdplex
+git clone https://github.com/engkinandatama/mdplex.git && cd mdplex
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 

@@ -37,7 +37,7 @@ mdplex = "mdplex.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-mdplex = ["py.typed", "templates/*.yaml"]
+mdplex = ["py.typed", "templates/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -51,4 +51,6 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 strict = true
 files = ["src"]
+# Runs in the engine environment, where OpenMM is installed.
+exclude = ["src/mdplex/templates/"]
 plugins = ["pydantic.mypy"]

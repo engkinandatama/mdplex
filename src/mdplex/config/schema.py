@@ -88,9 +88,10 @@ class ProtocolDefaults(Model):
     timestep_fs: float = Field(default=2.0, gt=0, le=4)
     constraints: Literal["none", "h-bonds"] = "h-bonds"
     hydrogen_mass_da: float | None = Field(default=None, ge=1.008, le=4)
-    cutoff_nm: Positive | Literal["auto"] = "auto"
+    cutoff_nm: Annotated[float, Field(ge=0.8, le=2)] | Literal["auto"] = "auto"
     temperature_K: Positive = 300.0
     pressure_bar: Positive = 1.0
+    friction_per_ps: Positive = 1.0
 
     @model_validator(mode="after")
     def _stable_timestep(self) -> ProtocolDefaults:

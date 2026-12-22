@@ -252,9 +252,10 @@ report: html
 - FR-10: Each protocol stage maps to engine-specific inputs through an
   adapter: `.mdp` and `gmx` commands for GROMACS, a `Simulation` object for
   OpenMM.
-- FR-11: Thermostat and barostat defaults are best practice per engine and
-  documented (for example Langevin middle integrator and Monte Carlo barostat
-  in OpenMM; velocity rescaling and C-rescale in GROMACS).
+- FR-11: Both engines use Langevin dynamics with the same friction, so a
+  comparison is not blurred by different thermostats (`sd` in GROMACS,
+  `LangevinMiddleIntegrator` in OpenMM). Pressure coupling differs by necessity:
+  C-rescale in GROMACS, Monte Carlo in OpenMM. Both sample the NPT ensemble.
 - FR-12: Positional restraints with configurable selections and force
   constants, released gradually across stages.
 - FR-13: Optional hydrogen mass repartitioning to allow 4 fs timesteps.

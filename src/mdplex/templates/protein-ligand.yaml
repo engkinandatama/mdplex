@@ -29,6 +29,7 @@ protocol:
     cutoff_nm: auto       # taken from the force field
     temperature_K: 300
     pressure_bar: 1.0
+    friction_per_ps: 1.0  # Langevin thermostat, the same in both engines
   # A stage without its own temperature or pressure keeps the previous one.
   stages:
     - {stage: minimize, max_steps: 50000}

@@ -76,12 +76,14 @@ def build_system(experiment: Experiment, config_dir: Path, out: Path) -> dict[st
         "changes": changes,
         "warnings": warnings,
         "force_field": experiment.forcefield.model_dump(),
+        "force_field_files": [
+            LIGAND_FILES[experiment.forcefield.ligand],
+            PROTEIN_FILES[experiment.forcefield.protein],
+        ],
         "versions": {
             "openmm": openmm.version.version,
-            **{
-                name: version(name)
-                for name in ("openff-toolkit", "openff-interchange", "openff-forcefields")
-            },
+            "openff-toolkit": version("openff-toolkit"),
+            "openff-interchange": version("openff-interchange"),
         },
     }
 

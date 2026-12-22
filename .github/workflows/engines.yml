@@ -31,6 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         variant: [default, hmr]
+        part: [energy, runs]
     defaults:
       run:
         shell: bash -el {0}
@@ -41,11 +42,11 @@ jobs:
           environment-file: environment.yml
           cache-environment: true
       - run: pip install --no-deps .
-      - run: python integration/check.py ${{ matrix.variant }} out
+      - run: python integration/check.py ${{ matrix.variant }} ${{ matrix.part }} out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: engines-${{ matrix.variant }}
+          name: engines-${{ matrix.variant }}-${{ matrix.part }}
           path: |
             out/runs/check/systems/*/system.json
             out/runs/check/*/output.log

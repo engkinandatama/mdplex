@@ -11,11 +11,12 @@ System: T4 lysozyme L99A with benzene (PDB 181L). The script runs
 - every stage runs on both engines with its position restraints.
 
 The runs last 0.2 ps per stage, far too short to say anything about the physics.
+
+Usage: check.py {default,hmr} {energy,runs} FOLDER
 """
 
 import csv
 import json
-import math
 import os
 import re
 import subprocess
@@ -39,6 +40,8 @@ MAX_RELATIVE_ENERGY_DIFFERENCE = 1e-4
 MAX_CHARGE_DIFFERENCE_E = 1e-4
 MAX_RELATIVE_LJ_DIFFERENCE = 1e-4
 MAX_MASS_DIFFERENCE_DA = 1e-3
+# Wide, because 0.6 ps is too short to equilibrate. It catches runs that blow up.
+TEMPERATURE_RANGE_K = (200, 400)
 
 VARIANTS = {
     "default": {},
@@ -89,7 +92,7 @@ def config(variant: dict) -> dict:
         "protocol": {
             "defaults": variant.get("defaults", {}),
             "stages": [
-                {"stage": "minimize", "max_steps": 100},
+                {"stage": "minimize", "max_steps": 500},
                 {"stage": "nvt", "restraints": "heavy-atoms", **restrained},
                 {"stage": "npt", "restraints": "backbone", **restrained},
                 {"stage": "production", **restrained},
@@ -171,7 +174,7 @@ def minimized_positions(system: openmm.System, structure: app.PDBxFile) -> np.nd
 def openmm_energies(system: openmm.System, positions: np.ndarray) -> dict[str, float]:
     kinds = {"HarmonicBondForce": "Bond", "HarmonicAngleForce": "Angle"}
     kinds |= {"PeriodicTorsionForce": "Torsion", "NonbondedForce": "Nonbonded"}
-    names = [kinds.get(force.getName()) for force in system.getForces()]
+    names = [kinds.get(type(force).__name__) for force in system.getForces()]
     for index, force in enumerate(system.getForces()):
         force.setForceGroup(index)
     context = openmm.Context(
@@ -220,6 +223,7 @@ def check_energies(folder: Path, prepared: Path, mdp: Path, xml: str) -> list[st
     positions = minimized_positions(system, app.PDBxFile(str(prepared / "system.cif")))
     ours = openmm_energies(openmm.XmlSerializer.deserialize(xml), positions)
     theirs = gromacs_energies(folder / "point", prepared, mdp, positions)
+    check(set(ours) == set(theirs) == {"Bond", "Angle", "Torsion", "Nonbonded"}, "all terms found")
     table = ["| Term | OpenMM | GROMACS | Difference | Relative |", "|---|---:|---:|---:|---:|"]
     for term, value in ours.items():
         difference = theirs[term] - value
@@ -262,15 +266,16 @@ def check_runs(project: Path) -> None:
             restrained = ["Position Rest." in energy for energy in energies]
             check(restrained == [True, True, False], "gromacs restrains NVT and NPT only")
         print(f"{engine} production temperature: {[round(float(t), 1) for t in temperature]} K")
-        check(all(map(math.isfinite, temperature)), f"{engine} temperature is finite")
+        low, high = TEMPERATURE_RANGE_K
+        check(all(low < t < high for t in temperature), f"{engine} temperature is plausible")
 
 
 def main() -> None:
-    name, folder = sys.argv[1], Path(sys.argv[2])
+    name, part, folder = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     folder.mkdir(parents=True)
     variant = VARIANTS[name]
     write_inputs(folder)
-    if name == "default":
+    if name == "default" and part == "energy":
         check_refusals(folder)
 
     result = mdplex(folder, config(variant), "prepare")
@@ -282,6 +287,9 @@ def main() -> None:
     project = folder / "runs" / "check"
     (prepared,) = (project / "systems").iterdir()
     xml = (prepared / "system.xml").read_text()
+    if part == "runs":
+        check_runs(project)
+        return
     system = openmm.XmlSerializer.deserialize(xml)
     check(json.loads((prepared / "system.json").read_text())["net_charge"] == 0, "neutral system")
     check_protein_parameters(prepared, system)
@@ -289,11 +297,14 @@ def main() -> None:
     (gromacs_run,) = project.glob("gromacs*")
     mdp = gromacs_run / "stages" / "04-production" / "stage.mdp"
     table = check_energies(folder, prepared, mdp, xml)
-    check_runs(project)
 
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as handle:
-            handle.write("\n".join([f"{name}: all checks passed. Energies in kJ/mol.", "", *table]))
+            handle.write(
+                "\n".join(
+                    [f"{name}: parameters and energies agree. Energies in kJ/mol.", "", *table]
+                )
+            )
 
 
 if __name__ == "__main__":
